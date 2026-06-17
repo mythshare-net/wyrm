@@ -10,13 +10,18 @@
     <div class="celtic-border">
         <div class="game-container">
             <h1 class="game-title">Wyrm</h1>
-            <p class="subtitle">A Celtic Serpent's Quest</p>
-            
+            <p class="subtitle">Pen Pyrod &middot; The Sleeping Sea-Dragon of Gower</p>
+
             <div class="score-display">
-                <span class="score-label">Sacred Offerings:</span>
+                <span class="score-label">Offerings:</span>
                 <span id="score">0</span>
             </div>
-            
+
+            <div class="tide-display">
+                <span class="tide-label">Tide</span>
+                <div class="tide-bar"><div id="tideFill" class="tide-fill"></div></div>
+            </div>
+
             <canvas id="gameCanvas" width="400" height="400"></canvas>
             
             <div class="mobile-controls">
@@ -32,36 +37,42 @@
             
             <div id="startScreen" class="overlay">
                 <div class="overlay-content">
-                    <h2>The Legend of the Wyrm</h2>
-                    <p>Guide the ancient Celtic wyrm through the mystical realm, collecting sacred offerings.</p>
-                    <p class="controls-info">Use arrow keys, WASD, swipe gestures, or on-screen buttons to control the wyrm</p>
-                    <button id="startBtn" class="celtic-btn">Begin Your Quest</button>
+                    <h2>The Legend of Worms Head</h2>
+                    <p>At the far west tip of Gower, by Rhossili Bay, a mile of limestone rises from the sea. Viking sailors named it <em>Wurm</em> &mdash; the dragon &mdash; for it looked like a great sea-serpent asleep upon the waves.</p>
+                    <p>Guide the wyrm out along the Inner Head, the Devil's Bridge and the Outer Head, gathering the offerings of the coast.</p>
+                    <p><strong>But beware the tide.</strong> The causeway floods fast &mdash; reach the <strong>Blow Hole&nbsp;🌀</strong> to drive the sea back, or be cut off like a stranded wanderer.</p>
+                    <p class="controls-info">Use arrow keys, WASD, swipe gestures, or on-screen buttons to steer the wyrm</p>
+                    <button id="startBtn" class="celtic-btn">Cross the Causeway</button>
                 </div>
             </div>
-            
+
             <div id="gameOverScreen" class="overlay hidden">
                 <div class="overlay-content">
-                    <h2>The Wyrm Rests</h2>
-                    <p>Your wyrm has completed its journey.</p>
-                    <p>Sacred Offerings Collected: <span id="finalScore">0</span></p>
+                    <h2 id="gameOverTitle">The Wyrm Rests</h2>
+                    <p id="gameOverMessage">Your wyrm has completed its journey.</p>
+                    <p>Offerings Gathered: <span id="finalScore">0</span></p>
                     <button id="restartBtn" class="celtic-btn">Rise Again</button>
                 </div>
             </div>
-            
+
             <div class="legend">
-                <h3>Sacred Offerings</h3>
+                <h3>Offerings of the Coast</h3>
                 <div class="legend-items">
                     <div class="legend-item">
-                        <span class="food-icon apple">🍎</span>
-                        <span>Avalon Apple (+1)</span>
+                        <span class="food-icon">🐚</span>
+                        <span>Penclawdd Cockle (+1)</span>
                     </div>
                     <div class="legend-item">
-                        <span class="food-icon shamrock">☘️</span>
-                        <span>Lucky Shamrock (+2)</span>
+                        <span class="food-icon">🌱</span>
+                        <span>Marsh Samphire (+2)</span>
                     </div>
                     <div class="legend-item">
-                        <span class="food-icon mistletoe">🌿</span>
-                        <span>Druid's Mistletoe (+3)</span>
+                        <span class="food-icon">🥚</span>
+                        <span>Gull's Egg (+3)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="food-icon">🌀</span>
+                        <span>Blow Hole (+5, turns the tide)</span>
                     </div>
                 </div>
             </div>
