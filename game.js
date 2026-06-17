@@ -23,11 +23,11 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 const GRID_SIZE = 20;
 const GAME_SPEED = 150; // milliseconds between moves
 
-// Food types - offerings gathered along the Gower coast
+// Food types - offerings gathered along the Gower coast (drawn procedurally)
 const FOOD_TYPES = {
-    COCKLE: { emoji: '🐚', points: 1, name: 'Penclawdd Cockle' },
-    SAMPHIRE: { emoji: '🌱', points: 2, name: 'Marsh Samphire' },
-    GULL_EGG: { emoji: '🥚', points: 3, name: "Gull's Egg" }
+    COCKLE: { id: 'cockle', points: 1, name: 'Penclawdd Cockle' },
+    SAMPHIRE: { id: 'samphire', points: 2, name: 'Marsh Samphire' },
+    GULL_EGG: { id: 'egg', points: 3, name: "Gull's Egg" }
 };
 
 // Tide mechanic - the causeway to Worms Head floods as the tide rises
@@ -71,7 +71,7 @@ function init() {
     setupOnScreenControls();
     
     // Draw initial state
-    drawGrid();
+    drawBoard();
 }
 
 // Start the game
@@ -327,213 +327,473 @@ function gameOver(reason) {
     document.getElementById('gameOverScreen').classList.remove('hidden');
 }
 
+// ---- Weathered stone & sea palette ----
+const PAL = {
+    boardTop: '#2c3941',
+    boardBottom: '#18222a',
+    striation: 'rgba(120, 140, 140, 0.05)',
+    grid: 'rgba(120, 150, 150, 0.07)',
+    watermark: 'rgba(150, 170, 168, 0.07)',
+    scaleLight: '#6f8c6e',
+    scaleMid: '#42604d',
+    scaleDark: '#1f3328',
+    bronze: '#9c7a3c',
+    bronzeLt: '#c8a85c',
+    sand: '#c9b48a',
+    sandDk: '#8f7c52',
+    ember: '#cf5a2c'
+};
+
 // Render the game
 function render() {
-    // Clear canvas - the exposed limestone causeway at low tide
-    ctx.fillStyle = '#15252b';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawBoard();
 
-    // Draw grid pattern (subtle)
-    drawGrid();
-
-    // Draw the rising sea
+    // The rising sea
     drawTide();
 
-    // Draw the Blow Hole
+    // The Blow Hole
     if (blowhole) {
         drawBlowhole(blowhole);
     }
 
-    // Draw food
+    // Offerings of the coast
     if (food) {
         drawFood(food);
     }
 
-    // Draw wyrm
+    // The wyrm itself
     drawWyrm();
 }
 
-// Draw the rising tide as the sea creeping up the causeway from the bottom
+// Draw the rising tide as the sea creeping up the causeway from the bottom,
+// with a restless, wavy waterline.
 function drawTide() {
     if (tideLevel <= 0) return;
 
-    const seaHeight = tideLevel * canvas.height;
-    const seaTop = canvas.height - seaHeight;
+    const W = canvas.width;
+    const H = canvas.height;
+    const phase = Date.now() / 700;
+    const seaTop = H - tideLevel * H;
+    const amp = 3 + tideLevel * 2;
 
-    const gradient = ctx.createLinearGradient(0, seaTop, 0, canvas.height);
-    gradient.addColorStop(0, 'rgba(64, 164, 196, 0.25)');
-    gradient.addColorStop(1, 'rgba(20, 70, 110, 0.55)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, seaTop, canvas.width, seaHeight);
+    // Wavy waterline as a path
+    const waterline = (x) => seaTop + Math.sin(x / 34 + phase) * amp
+                                  + Math.sin(x / 13 - phase * 1.6) * (amp * 0.4);
 
-    // Foamy waterline
-    ctx.strokeStyle = tideLevel >= 0.7 ? 'rgba(255, 220, 180, 0.7)' : 'rgba(220, 240, 255, 0.6)';
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, waterline(0));
+    for (let x = 0; x <= W; x += 6) ctx.lineTo(x, waterline(x));
+    ctx.lineTo(W, H);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, seaTop - 8, 0, H);
+    const high = tideLevel >= 0.7;
+    grad.addColorStop(0, high ? 'rgba(96, 116, 120, 0.42)' : 'rgba(74, 110, 110, 0.34)');
+    grad.addColorStop(1, high ? 'rgba(28, 44, 52, 0.74)' : 'rgba(20, 48, 60, 0.62)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Foam crest
+    ctx.beginPath();
+    ctx.moveTo(0, waterline(0));
+    for (let x = 0; x <= W; x += 6) ctx.lineTo(x, waterline(x));
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = high ? 'rgba(225, 205, 180, 0.8)' : 'rgba(210, 226, 224, 0.7)';
+    ctx.stroke();
+
+    // A fainter swell line just below
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 6) ctx.lineTo(x, waterline(x) + 9 + Math.sin(x / 20 + phase) * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(200, 218, 216, 0.18)';
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Draw the Blow Hole - a churning foam vortex in the rock. Reaching it
+// pushes the tide back, so its glow grows more urgent as the sea rises.
+function drawBlowhole(bh) {
+    const cx = bh.x * GRID_SIZE + GRID_SIZE / 2;
+    const cy = bh.y * GRID_SIZE + GRID_SIZE / 2;
+    const spin = Date.now() / 320;
+
+    // Urgent glow
+    const urgency = 0.28 + tideLevel * 0.55;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, GRID_SIZE);
+    glow.addColorStop(0, `rgba(150, 205, 220, ${urgency})`);
+    glow.addColorStop(1, 'rgba(150, 205, 220, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - GRID_SIZE, cy - GRID_SIZE, GRID_SIZE * 2, GRID_SIZE * 2);
+
+    // Dark rocky mouth
+    ctx.beginPath();
+    ctx.arc(cx, cy, GRID_SIZE * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(12, 22, 26, 0.9)';
+    ctx.fill();
+
+    // Two foam spiral arms
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(spin);
+    ctx.lineWidth = 1.6;
+    for (let arm = 0; arm < 2; arm++) {
+        ctx.beginPath();
+        for (let a = 0; a <= Math.PI * 2.4; a += 0.25) {
+            const r = 1.5 + a * 1.4;
+            const px = Math.cos(a + arm * Math.PI) * r;
+            const py = Math.sin(a + arm * Math.PI) * r;
+            if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = arm === 0 ? 'rgba(226, 238, 240, 0.85)' : 'rgba(150, 190, 200, 0.6)';
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// Draw the board: weathered limestone causeway with the Worms Head
+// silhouette etched faintly across it, like an old chart of the place.
+function drawBoard() {
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // Stone base
+    const base = ctx.createLinearGradient(0, 0, 0, H);
+    base.addColorStop(0, PAL.boardTop);
+    base.addColorStop(1, PAL.boardBottom);
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, W, H);
+
+    // Faint diagonal striations in the rock
+    ctx.strokeStyle = PAL.striation;
+    ctx.lineWidth = 1;
+    for (let i = -H; i < W; i += 26) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + H, H);
+        ctx.stroke();
+    }
+
+    // Etched headland silhouette - the sleeping sea-dragon on the horizon
+    ctx.save();
+    ctx.fillStyle = PAL.watermark;
+    headlandProfile(W * 0.06, H * 0.46, W * 0.88, H * 0.30);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(160, 178, 176, 0.10)';
+    ctx.lineWidth = 1.5;
+    headlandProfile(W * 0.06, H * 0.46, W * 0.88, H * 0.30);
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle engraved grid
+    ctx.strokeStyle = PAL.grid;
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += GRID_SIZE) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += GRID_SIZE) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+    }
+}
+
+// Trace the profile of Worms Head: the humped back of a sleeping serpent -
+// Inner Head, the dip of Devil's Bridge, rising to the higher Outer Head.
+function headlandProfile(x0, baseY, w, h) {
+    ctx.beginPath();
+    ctx.moveTo(x0, baseY);
+    // Inner Head (low, broad hump)
+    ctx.quadraticCurveTo(x0 + w * 0.10, baseY - h * 0.62, x0 + w * 0.20, baseY - h * 0.30);
+    // dip to Lower Neck
+    ctx.quadraticCurveTo(x0 + w * 0.28, baseY - h * 0.04, x0 + w * 0.36, baseY - h * 0.34);
+    // Middle Head
+    ctx.quadraticCurveTo(x0 + w * 0.46, baseY - h * 0.72, x0 + w * 0.54, baseY - h * 0.40);
+    // Devil's Bridge notch (deeper dip)
+    ctx.quadraticCurveTo(x0 + w * 0.62, baseY + h * 0.02, x0 + w * 0.70, baseY - h * 0.30);
+    // rise to the Outer Head (highest summit)
+    ctx.quadraticCurveTo(x0 + w * 0.84, baseY - h * 1.02, x0 + w * 0.92, baseY - h * 0.46);
+    // fall to the sea
+    ctx.quadraticCurveTo(x0 + w * 0.97, baseY - h * 0.16, x0 + w, baseY);
+    ctx.closePath();
+}
+
+// Draw the wyrm as a tapering, scaled stone serpent that flows through its turns.
+function drawWyrm() {
+    const len = wyrm.length;
+    const pts = wyrm.map(s => ({
+        x: s.x * GRID_SIZE + GRID_SIZE / 2,
+        y: s.y * GRID_SIZE + GRID_SIZE / 2
+    }));
+
+    const headW = GRID_SIZE * 1.02;
+    const tailW = GRID_SIZE * 0.42;
+    const widthAt = (i) => {
+        const t = len <= 1 ? 0 : i / (len - 1);
+        return tailW + (headW - tailW) * (1 - t);
+    };
+
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Dark underbody outline for definition
+    strokeBody(pts, (i) => widthAt(i) + 3, PAL.scaleDark);
+
+    // Main body, shaded along its length
+    const bodyGrad = ctx.createLinearGradient(
+        pts[0].x, pts[0].y, pts[len - 1].x, pts[len - 1].y);
+    bodyGrad.addColorStop(0, PAL.scaleMid);
+    bodyGrad.addColorStop(1, '#2c4636');
+    strokeBody(pts, widthAt, bodyGrad);
+
+    // Spine sheen
+    strokeBody(pts, (i) => widthAt(i) * 0.30, 'rgba(150, 180, 150, 0.32)');
+
+    // Etched scale rows
+    drawScales(pts, widthAt);
+
+    // The sculpted head
+    if (len > 0) drawHead(pts[0]);
+}
+
+// Stroke the body as tapered, round-capped segments so joints blend on turns.
+function strokeBody(pts, widthFn, style) {
+    if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, widthFn(0) / 2, 0, Math.PI * 2);
+        ctx.fillStyle = style;
+        ctx.fill();
+        return;
+    }
+    ctx.strokeStyle = style;
+    for (let i = 0; i < pts.length - 1; i++) {
+        ctx.lineWidth = (widthFn(i) + widthFn(i + 1)) / 2;
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+        ctx.stroke();
+    }
+}
+
+// Etch faint scale rims down the body, each curving toward the head.
+function drawScales(pts, widthFn) {
+    ctx.strokeStyle = 'rgba(18, 38, 28, 0.32)';
+    ctx.lineWidth = 1;
+    for (let i = 2; i < pts.length; i++) {
+        const p = pts[i];
+        const prev = pts[i - 1];
+        const fa = Math.atan2(prev.y - p.y, prev.x - p.x); // toward the head
+        const r = widthFn(i) * 0.40;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, fa - 1.05, fa + 1.05);
+        ctx.stroke();
+    }
+}
+
+// Draw the serpent's head: a snouted, weathered-bronze wyrm head with
+// swept-back horns, a scowling brow and narrow ember eyes.
+function drawHead(head) {
+    const ang = Math.atan2(direction.y, direction.x);
+    const R = GRID_SIZE;
+    const rx = R * 0.86; // long snout
+    const ry = R * 0.50; // narrow
+
+    ctx.save();
+    ctx.translate(head.x, head.y);
+    ctx.rotate(ang);
+
+    // Sharp horns swept back behind the jaw
+    ctx.fillStyle = PAL.bronze;
+    for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.05, s * ry * 0.5);
+        ctx.quadraticCurveTo(-rx * 1.05, s * ry * 1.15, -rx * 1.55, s * ry * 0.72);
+        ctx.quadraticCurveTo(-rx * 0.8, s * ry * 0.55, -rx * 0.05, s * ry * 0.12);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Tapered teardrop head, point forward (the snout)
+    function headPath() {
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.quadraticCurveTo(rx * 0.3, -ry, -rx * 0.6, -ry * 0.78);
+        ctx.quadraticCurveTo(-rx, -ry * 0.5, -rx, 0);
+        ctx.quadraticCurveTo(-rx, ry * 0.5, -rx * 0.6, ry * 0.78);
+        ctx.quadraticCurveTo(rx * 0.3, ry, rx, 0);
+        ctx.closePath();
+    }
+    const hg = ctx.createLinearGradient(-rx, 0, rx, 0);
+    hg.addColorStop(0, PAL.scaleMid);
+    hg.addColorStop(1, PAL.bronze);
+    headPath();
+    ctx.fillStyle = hg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = PAL.scaleDark;
+    ctx.stroke();
+
+    // Jaw seam down the centre
+    ctx.strokeStyle = 'rgba(16, 28, 22, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(rx * 0.95, 0);
+    ctx.lineTo(-rx * 0.2, 0);
+    ctx.stroke();
+
+    // Scowling brow ridge
+    ctx.strokeStyle = 'rgba(16, 28, 22, 0.6)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(rx * 0.5, -ry * 0.34);
+    ctx.lineTo(rx * 0.12, 0);
+    ctx.lineTo(rx * 0.5, ry * 0.34);
+    ctx.stroke();
+
+    // Nostrils near the snout tip
+    ctx.fillStyle = 'rgba(15, 25, 20, 0.8)';
+    for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(rx * 0.78, s * ry * 0.16, 1.1, 1.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Narrow ember eyes, set under the brow, gently smouldering
+    const pulse = 0.55 + 0.35 * Math.abs(Math.sin(Date.now() / 520));
+    for (const s of [-1, 1]) {
+        const ex = rx * 0.30, ey = s * ry * 0.55;
+        const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, 4);
+        eg.addColorStop(0, `rgba(224, 116, 52, ${0.6 * pulse})`);
+        eg.addColorStop(1, 'rgba(224, 116, 52, 0)');
+        ctx.fillStyle = eg;
+        ctx.fillRect(ex - 4, ey - 4, 8, 8);
+
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.rotate(s * 0.5); // angle the almond toward the snout
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 2.7, 1.4, 0, 0, Math.PI * 2);
+        ctx.fillStyle = PAL.ember;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 2.2, 0.5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#190b05';
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+// Draw an offering of the coast, drawn by hand rather than as an emoji.
+function drawFood(food) {
+    const cx = food.x * GRID_SIZE + GRID_SIZE / 2;
+    const cy = food.y * GRID_SIZE + GRID_SIZE / 2;
+
+    // Soft contact shadow grounds the object on the stone
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + GRID_SIZE * 0.34, GRID_SIZE * 0.32, GRID_SIZE * 0.11, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fill();
+
+    switch (food.type.id) {
+        case 'cockle': drawCockle(cx, cy); break;
+        case 'samphire': drawSamphire(cx, cy); break;
+        case 'egg': drawEgg(cx, cy); break;
+    }
+}
+
+// A ribbed Penclawdd cockle shell
+function drawCockle(cx, cy) {
+    const r = GRID_SIZE * 0.44;
+    ctx.save();
+    ctx.translate(cx, cy + r * 0.35);
+
+    const grad = ctx.createLinearGradient(0, -r, 0, 0);
+    grad.addColorStop(0, PAL.sand);
+    grad.addColorStop(1, PAL.sandDk);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(70, 55, 30, 0.7)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(90, 72, 40, 0.5)';
+    for (let k = -3; k <= 3; k++) {
+        const a = -Math.PI / 2 + k * 0.23;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// A sprig of marsh samphire
+function drawSamphire(cx, cy) {
+    ctx.save();
+    ctx.translate(cx, cy + GRID_SIZE * 0.34);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#5f7d3f';
+
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, seaTop);
-    ctx.lineTo(canvas.width, seaTop);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -GRID_SIZE * 0.72);
     ctx.stroke();
+
+    ctx.lineWidth = 1.6;
+    const branch = (y, dir, len) => {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(dir * len, y - len * 0.95);
+        ctx.stroke();
+    };
+    branch(-GRID_SIZE * 0.16, -1, GRID_SIZE * 0.26);
+    branch(-GRID_SIZE * 0.16, 1, GRID_SIZE * 0.26);
+    branch(-GRID_SIZE * 0.40, -1, GRID_SIZE * 0.22);
+    branch(-GRID_SIZE * 0.40, 1, GRID_SIZE * 0.22);
+
+    ctx.strokeStyle = 'rgba(150, 190, 110, 0.65)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -GRID_SIZE * 0.2);
+    ctx.lineTo(0, -GRID_SIZE * 0.7);
+    ctx.stroke();
+    ctx.restore();
 }
 
-// Draw the Blow Hole - reaching it pushes the tide back
-function drawBlowhole(bh) {
-    const x = bh.x * GRID_SIZE;
-    const y = bh.y * GRID_SIZE;
-
-    // Glow intensifies as the tide rises, drawing the eye toward safety
-    const urgency = 0.3 + tideLevel * 0.5;
-    const glow = ctx.createRadialGradient(
-        x + GRID_SIZE / 2, y + GRID_SIZE / 2, 0,
-        x + GRID_SIZE / 2, y + GRID_SIZE / 2, GRID_SIZE
-    );
-    glow.addColorStop(0, `rgba(120, 200, 230, ${urgency})`);
-    glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - GRID_SIZE / 2, y - GRID_SIZE / 2, GRID_SIZE * 2, GRID_SIZE * 2);
-
-    ctx.font = `${GRID_SIZE - 2}px Arial`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('🌀', x + GRID_SIZE / 2, y + GRID_SIZE / 2 + 1);
-}
-
-// Draw subtle grid pattern
-function drawGrid() {
-    ctx.strokeStyle = 'rgba(90, 140, 150, 0.18)';
+// A speckled gull's egg
+function drawEgg(cx, cy) {
+    const rx = GRID_SIZE * 0.27, ry = GRID_SIZE * 0.37;
+    const grad = ctx.createRadialGradient(cx - rx * 0.3, cy - ry * 0.4, 1, cx, cy, ry);
+    grad.addColorStop(0, '#efe6cf');
+    grad.addColorStop(1, '#b8a87f');
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(80, 65, 40, 0.5)';
     ctx.lineWidth = 1;
-    
-    const gridWidth = canvas.width / GRID_SIZE;
-    const gridHeight = canvas.height / GRID_SIZE;
-    
-    for (let x = 0; x <= gridWidth; x++) {
-        ctx.beginPath();
-        ctx.moveTo(x * GRID_SIZE, 0);
-        ctx.lineTo(x * GRID_SIZE, canvas.height);
-        ctx.stroke();
-    }
-    
-    for (let y = 0; y <= gridHeight; y++) {
-        ctx.beginPath();
-        ctx.moveTo(0, y * GRID_SIZE);
-        ctx.lineTo(canvas.width, y * GRID_SIZE);
-        ctx.stroke();
-    }
-}
+    ctx.stroke();
 
-// Draw the wyrm with Celtic styling
-function drawWyrm() {
-    wyrm.forEach((segment, index) => {
-        const x = segment.x * GRID_SIZE;
-        const y = segment.y * GRID_SIZE;
-        const isHead = index === 0;
-        
-        // Create gradient for each segment
-        const gradient = ctx.createRadialGradient(
-            x + GRID_SIZE / 2, y + GRID_SIZE / 2, 0,
-            x + GRID_SIZE / 2, y + GRID_SIZE / 2, GRID_SIZE / 2
-        );
-        
-        if (isHead) {
-            // Golden head
-            gradient.addColorStop(0, '#ffd700');
-            gradient.addColorStop(0.5, '#d4af37');
-            gradient.addColorStop(1, '#8b6914');
-        } else {
-            // Green body with gold tint
-            const colorIntensity = 1 - (index / wyrm.length) * 0.4;
-            gradient.addColorStop(0, `rgba(74, 130, 52, ${colorIntensity})`);
-            gradient.addColorStop(0.7, `rgba(45, 90, 39, ${colorIntensity})`);
-            gradient.addColorStop(1, `rgba(30, 61, 26, ${colorIntensity})`);
-        }
-        
-        // Draw segment with rounded appearance
-        ctx.fillStyle = gradient;
+    ctx.fillStyle = 'rgba(70, 52, 30, 0.6)';
+    const speckles = [[-0.3, -0.2, 1.2], [0.25, -0.4, 1.0], [0.1, 0.2, 1.4],
+                      [-0.18, 0.42, 1.0], [0.34, 0.12, 0.9]];
+    for (const [dx, dy, r] of speckles) {
         ctx.beginPath();
-        ctx.roundRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2, 4);
+        ctx.arc(cx + dx * rx, cy + dy * ry, r, 0, Math.PI * 2);
         ctx.fill();
-        
-        // Add scale-like pattern
-        ctx.strokeStyle = isHead ? 'rgba(255, 215, 0, 0.5)' : 'rgba(212, 175, 55, 0.3)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        
-        // Draw eyes on head
-        if (isHead) {
-            drawEyes(x, y);
-        }
-    });
-}
-
-// Draw wyrm eyes
-function drawEyes(x, y) {
-    const eyeSize = 3;
-    const eyeOffsetX = 5;
-    const eyeOffsetY = 6;
-    
-    // Position eyes based on direction
-    let leftEyeX, leftEyeY, rightEyeX, rightEyeY;
-    
-    if (direction.x === 1) { // Moving right
-        leftEyeX = x + GRID_SIZE - eyeOffsetX;
-        leftEyeY = y + eyeOffsetY;
-        rightEyeX = x + GRID_SIZE - eyeOffsetX;
-        rightEyeY = y + GRID_SIZE - eyeOffsetY;
-    } else if (direction.x === -1) { // Moving left
-        leftEyeX = x + eyeOffsetX;
-        leftEyeY = y + eyeOffsetY;
-        rightEyeX = x + eyeOffsetX;
-        rightEyeY = y + GRID_SIZE - eyeOffsetY;
-    } else if (direction.y === -1) { // Moving up
-        leftEyeX = x + eyeOffsetY;
-        leftEyeY = y + eyeOffsetX;
-        rightEyeX = x + GRID_SIZE - eyeOffsetY;
-        rightEyeY = y + eyeOffsetX;
-    } else { // Moving down
-        leftEyeX = x + eyeOffsetY;
-        leftEyeY = y + GRID_SIZE - eyeOffsetX;
-        rightEyeX = x + GRID_SIZE - eyeOffsetY;
-        rightEyeY = y + GRID_SIZE - eyeOffsetX;
     }
-    
-    // Draw eyes
-    ctx.fillStyle = '#8b0000';
-    ctx.beginPath();
-    ctx.arc(leftEyeX, leftEyeY, eyeSize, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(rightEyeX, rightEyeY, eyeSize, 0, Math.PI * 2);
-    ctx.fill();
-    
-    // Eye shine
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.beginPath();
-    ctx.arc(leftEyeX - 1, leftEyeY - 1, 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(rightEyeX - 1, rightEyeY - 1, 1, 0, Math.PI * 2);
-    ctx.fill();
-}
-
-// Draw food with emoji
-function drawFood(food) {
-    const x = food.x * GRID_SIZE;
-    const y = food.y * GRID_SIZE;
-    
-    // Draw glow effect
-    const glowGradient = ctx.createRadialGradient(
-        x + GRID_SIZE / 2, y + GRID_SIZE / 2, 0,
-        x + GRID_SIZE / 2, y + GRID_SIZE / 2, GRID_SIZE
-    );
-    glowGradient.addColorStop(0, 'rgba(212, 175, 55, 0.4)');
-    glowGradient.addColorStop(1, 'rgba(212, 175, 55, 0)');
-    ctx.fillStyle = glowGradient;
-    ctx.fillRect(x - GRID_SIZE / 2, y - GRID_SIZE / 2, GRID_SIZE * 2, GRID_SIZE * 2);
-    
-    // Draw emoji
-    ctx.font = `${GRID_SIZE - 4}px Arial`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(food.type.emoji, x + GRID_SIZE / 2, y + GRID_SIZE / 2 + 1);
 }
 
 // Touch event handlers for swipe gestures

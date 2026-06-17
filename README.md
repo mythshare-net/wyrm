@@ -34,13 +34,18 @@ A tide meter rises continuously as you play — the sea creeping up the causeway
 | Gull's Egg | 🥚 | +3 | A rare find among the cliffs |
 | Blow Hole | 🌀 | +5 | Turns the tide back — your relief from the rising sea |
 
-## 🎨 Theme
+## 🎨 Art & Theme
 
-The game features:
-- A golden-headed wyrm with emerald scales — the sleeping sea-dragon
-- Celtic knotwork-inspired golden borders, lit like a Rhossili sunset
-- A coastal palette of sea blues and limestone greys
-- The sea visibly rising over the limestone causeway as the tide turns
+A "weathered stone & sea" art direction rooted in the place and its past:
+- The wyrm is drawn as a **tapering, scaled stone serpent** that flows through its
+  turns, with a sculpted bronze head, swept horns and ember eyes — no cartoon snake.
+- The board is a **weathered limestone causeway** with the silhouette of Worms Head
+  (Inner Head, Devil's Bridge, Outer Head) etched faintly across it like an old chart.
+- Offerings and the churning Blow Hole vortex are **hand-drawn on the canvas** rather
+  than emoji.
+- A muted palette of slate, sea-green, sandstone and aged bronze, with a cast-bronze
+  frame and Roman-inscription titling (Cinzel) over a serif body (EB Garamond).
+- The sea rises with a restless, foam-crested waterline as the tide turns.
 
 ## 🚀 Running the Game
 
