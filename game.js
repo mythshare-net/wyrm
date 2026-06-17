@@ -23,12 +23,17 @@ if (!CanvasRenderingContext2D.prototype.roundRect) {
 const GRID_SIZE = 20;
 const GAME_SPEED = 150; // milliseconds between moves
 
-// Food types with Celtic theme
+// Food types - offerings gathered along the Gower coast
 const FOOD_TYPES = {
-    APPLE: { emoji: '🍎', points: 1, name: 'Avalon Apple' },
-    SHAMROCK: { emoji: '☘️', points: 2, name: 'Lucky Shamrock' },
-    MISTLETOE: { emoji: '🌿', points: 3, name: "Druid's Mistletoe" }
+    COCKLE: { emoji: '🐚', points: 1, name: 'Penclawdd Cockle' },
+    SAMPHIRE: { emoji: '🌱', points: 2, name: 'Marsh Samphire' },
+    GULL_EGG: { emoji: '🥚', points: 3, name: "Gull's Egg" }
 };
+
+// Tide mechanic - the causeway to Worms Head floods as the tide rises
+const TIDE_RISE_PER_STEP = 0.0045; // tide fills in ~33s of play at GAME_SPEED
+const TIDE_RELIEF = 0.6;           // how much reaching the Blow Hole pushes the tide back
+const BLOWHOLE_BONUS = 5;          // bonus offerings for reaching the Blow Hole
 
 // Game state
 let canvas, ctx;
@@ -36,6 +41,8 @@ let wyrm = [];
 let direction = { x: 1, y: 0 };
 let nextDirection = { x: 1, y: 0 };
 let food = null;
+let blowhole = null;
+let tideLevel = 0;        // 0 (low tide, safe) .. 1 (cut off by the tide)
 let score = 0;
 let gameLoop = null;
 let isGameRunning = false;
@@ -98,8 +105,11 @@ function resetGame() {
     direction = { x: 1, y: 0 };
     nextDirection = { x: 1, y: 0 };
     score = 0;
+    tideLevel = 0;
     updateScore();
+    updateTide();
     spawnFood();
+    spawnBlowhole();
 }
 
 // Handle keyboard input
@@ -144,34 +154,56 @@ function handleKeyPress(event) {
 // Main game loop step
 function gameStep() {
     direction = { ...nextDirection };
-    
+
+    // The tide rises with every step - reach the Blow Hole to push it back
+    tideLevel += TIDE_RISE_PER_STEP;
+    if (tideLevel >= 1) {
+        tideLevel = 1;
+        updateTide();
+        gameOver('tide');
+        return;
+    }
+    updateTide();
+
     // Calculate new head position
     const head = wyrm[0];
     const newHead = {
         x: head.x + direction.x,
         y: head.y + direction.y
     };
-    
+
     // Check for collisions
     if (checkCollision(newHead)) {
-        gameOver();
+        gameOver('rocks');
         return;
     }
-    
+
     // Add new head
     wyrm.unshift(newHead);
-    
-    // Check if food is eaten
+
+    // Check if an offering is gathered (the wyrm grows)
+    let grew = false;
     if (food && newHead.x === food.x && newHead.y === food.y) {
         score += food.type.points;
         updateScore();
         spawnFood();
-        // Wyrm grows by not removing the tail
-    } else {
+        grew = true; // Wyrm grows by not removing the tail
+    }
+
+    // Check if the Blow Hole is reached (pushes the tide back, no growth)
+    if (blowhole && newHead.x === blowhole.x && newHead.y === blowhole.y) {
+        tideLevel = Math.max(0, tideLevel - TIDE_RELIEF);
+        score += BLOWHOLE_BONUS;
+        updateScore();
+        updateTide();
+        spawnBlowhole();
+    }
+
+    if (!grew) {
         // Remove tail
         wyrm.pop();
     }
-    
+
     // Render
     render();
 }
@@ -202,15 +234,15 @@ function spawnFood() {
     const gridWidth = canvas.width / GRID_SIZE;
     const gridHeight = canvas.height / GRID_SIZE;
     
-    // Choose random food type with weighted probability
+    // Choose random offering with weighted probability
     const rand = Math.random();
     let foodType;
     if (rand < 0.6) {
-        foodType = FOOD_TYPES.APPLE;
+        foodType = FOOD_TYPES.COCKLE;
     } else if (rand < 0.85) {
-        foodType = FOOD_TYPES.SHAMROCK;
+        foodType = FOOD_TYPES.SAMPHIRE;
     } else {
-        foodType = FOOD_TYPES.MISTLETOE;
+        foodType = FOOD_TYPES.GULL_EGG;
     }
     
     // Find empty position
@@ -223,17 +255,41 @@ function spawnFood() {
             type: foodType
         };
         attempts++;
-    } while (isPositionOccupied(newFood) && attempts < 100);
-    
+    } while (isPositionOccupied(newFood, { ignoreFood: true }) && attempts < 100);
+
     food = newFood;
 }
 
-// Check if position is occupied by wyrm
-function isPositionOccupied(position) {
+// Spawn the Blow Hole at a random position (the wyrm's relief from the tide)
+function spawnBlowhole() {
+    const gridWidth = canvas.width / GRID_SIZE;
+    const gridHeight = canvas.height / GRID_SIZE;
+
+    let newBlowhole;
+    let attempts = 0;
+    do {
+        newBlowhole = {
+            x: Math.floor(Math.random() * gridWidth),
+            y: Math.floor(Math.random() * gridHeight)
+        };
+        attempts++;
+    } while (isPositionOccupied(newBlowhole, { ignoreBlowhole: true }) && attempts < 100);
+
+    blowhole = newBlowhole;
+}
+
+// Check if position is occupied by the wyrm, an offering, or the Blow Hole
+function isPositionOccupied(position, { ignoreFood = false, ignoreBlowhole = false } = {}) {
     for (const segment of wyrm) {
         if (position.x === segment.x && position.y === segment.y) {
             return true;
         }
+    }
+    if (!ignoreFood && food && position.x === food.x && position.y === food.y) {
+        return true;
+    }
+    if (!ignoreBlowhole && blowhole && position.x === blowhole.x && position.y === blowhole.y) {
+        return true;
     }
     return false;
 }
@@ -243,35 +299,107 @@ function updateScore() {
     document.getElementById('score').textContent = score;
 }
 
-// Game over
-function gameOver() {
+// Update the tide meter display
+function updateTide() {
+    const fill = document.getElementById('tideFill');
+    if (!fill) return;
+    fill.style.width = `${Math.round(tideLevel * 100)}%`;
+    // Warn the player as the causeway floods
+    fill.classList.toggle('tide-warning', tideLevel >= 0.7);
+}
+
+// Game over - reason is 'tide' (flooded causeway) or 'rocks' (collision)
+function gameOver(reason) {
     isGameRunning = false;
     clearInterval(gameLoop);
+
+    const title = document.getElementById('gameOverTitle');
+    const message = document.getElementById('gameOverMessage');
+    if (reason === 'tide') {
+        title.textContent = 'Caught by the Tide';
+        message.textContent = 'The causeway has flooded and the sea has claimed the wyrm. Many a wanderer has been stranded out on the Worm — even the poet Dylan Thomas.';
+    } else {
+        title.textContent = 'The Wyrm Rests';
+        message.textContent = 'Dashed upon the limestone rocks, the sleeping sea-dragon settles once more into the headland.';
+    }
+
     document.getElementById('finalScore').textContent = score;
     document.getElementById('gameOverScreen').classList.remove('hidden');
 }
 
 // Render the game
 function render() {
-    // Clear canvas
-    ctx.fillStyle = '#0d1f0d';
+    // Clear canvas - the exposed limestone causeway at low tide
+    ctx.fillStyle = '#15252b';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    
+
     // Draw grid pattern (subtle)
     drawGrid();
-    
+
+    // Draw the rising sea
+    drawTide();
+
+    // Draw the Blow Hole
+    if (blowhole) {
+        drawBlowhole(blowhole);
+    }
+
     // Draw food
     if (food) {
         drawFood(food);
     }
-    
+
     // Draw wyrm
     drawWyrm();
 }
 
+// Draw the rising tide as the sea creeping up the causeway from the bottom
+function drawTide() {
+    if (tideLevel <= 0) return;
+
+    const seaHeight = tideLevel * canvas.height;
+    const seaTop = canvas.height - seaHeight;
+
+    const gradient = ctx.createLinearGradient(0, seaTop, 0, canvas.height);
+    gradient.addColorStop(0, 'rgba(64, 164, 196, 0.25)');
+    gradient.addColorStop(1, 'rgba(20, 70, 110, 0.55)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, seaTop, canvas.width, seaHeight);
+
+    // Foamy waterline
+    ctx.strokeStyle = tideLevel >= 0.7 ? 'rgba(255, 220, 180, 0.7)' : 'rgba(220, 240, 255, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, seaTop);
+    ctx.lineTo(canvas.width, seaTop);
+    ctx.stroke();
+}
+
+// Draw the Blow Hole - reaching it pushes the tide back
+function drawBlowhole(bh) {
+    const x = bh.x * GRID_SIZE;
+    const y = bh.y * GRID_SIZE;
+
+    // Glow intensifies as the tide rises, drawing the eye toward safety
+    const urgency = 0.3 + tideLevel * 0.5;
+    const glow = ctx.createRadialGradient(
+        x + GRID_SIZE / 2, y + GRID_SIZE / 2, 0,
+        x + GRID_SIZE / 2, y + GRID_SIZE / 2, GRID_SIZE
+    );
+    glow.addColorStop(0, `rgba(120, 200, 230, ${urgency})`);
+    glow.addColorStop(1, 'rgba(120, 200, 230, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - GRID_SIZE / 2, y - GRID_SIZE / 2, GRID_SIZE * 2, GRID_SIZE * 2);
+
+    ctx.font = `${GRID_SIZE - 2}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🌀', x + GRID_SIZE / 2, y + GRID_SIZE / 2 + 1);
+}
+
 // Draw subtle grid pattern
 function drawGrid() {
-    ctx.strokeStyle = 'rgba(45, 90, 39, 0.2)';
+    ctx.strokeStyle = 'rgba(90, 140, 150, 0.18)';
     ctx.lineWidth = 1;
     
     const gridWidth = canvas.width / GRID_SIZE;

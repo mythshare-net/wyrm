@@ -1,32 +1,46 @@
-# Wyrm - A Celtic Serpent Game 🐉
+# Wyrm - The Sleeping Sea-Dragon of Gower 🐉
 
-An online Celtic folklore twist on the classic snake game. Guide an ancient Celtic wyrm through a mystical realm, collecting sacred offerings.
+A snake game inspired by **Worms Head** (Welsh: *Pen Pyrod*), the mile-long tidal headland at the far west tip of the Gower Peninsula, by Rhossili Bay in South Wales.
+
+## 🐉 The Legend
+
+Worms Head takes its name from the Old English / Old Norse word **wyrm**, meaning *dragon* or *sea-serpent*. Viking sailors who passed the carboniferous-limestone headland thought it looked like a giant sea-serpent asleep upon the waves — and the booming, hissing **Blow Hole** on the Outer Head only convinced them the dragon was breathing.
+
+The Worm is made of three islands in a line — the **Inner Head**, the **Middle Head** (with the collapsed sea-cave arch known as the **Devil's Bridge**), and the **Outer Head** — reached by a rocky causeway that is only safe to cross for about 2.5 hours either side of low tide. Cross too late and the rising sea cuts you off; the poet Dylan Thomas was once famously stranded out on the Worm.
+
+In this game, *you are the wyrm* — the headland come to life.
 
 ## 🎮 How to Play
 
 1. Open `index.html` in your web browser
-2. Click "Begin Your Quest" to start
+2. Click "Cross the Causeway" to start
 3. Control the wyrm using:
    - **Desktop**: Arrow Keys or WASD
    - **Mobile**: Swipe gestures or on-screen directional buttons
-4. Collect sacred offerings to grow and earn points
-5. Avoid hitting the walls or yourself!
+4. Gather offerings of the coast to grow and earn points
+5. **Watch the tide** — reach the Blow Hole 🌀 to turn it back before it floods the causeway
+6. Avoid hitting the walls or yourself!
 
-## 🍀 Sacred Offerings
+## 🌊 The Tide
+
+A tide meter rises continuously as you play — the sea creeping up the causeway from the bottom of the board. If it fills completely, the wyrm is **caught by the tide** and the game ends. Reaching the **Blow Hole 🌀** drives the sea back and earns a bonus, so plan your route between feeding and escaping the water.
+
+## 🐚 Offerings of the Coast
 
 | Item | Symbol | Points | Description |
 |------|--------|--------|-------------|
-| Avalon Apple | 🍎 | +1 | Common magical fruit |
-| Lucky Shamrock | ☘️ | +2 | A blessed three-leaf clover |
-| Druid's Mistletoe | 🌿 | +3 | Rare sacred plant |
+| Penclawdd Cockle | 🐚 | +1 | Cockles raked from the Gower estuary sands |
+| Marsh Samphire | 🌱 | +2 | Salty sea vegetable of the saltmarsh |
+| Gull's Egg | 🥚 | +3 | A rare find among the cliffs |
+| Blow Hole | 🌀 | +5 | Turns the tide back — your relief from the rising sea |
 
-## 🎨 Celtic Theme
+## 🎨 Theme
 
 The game features:
-- A golden-headed wyrm with emerald scales
-- Celtic knotwork-inspired borders
-- Mystical color palette (greens, golds, deep purples)
-- Atmospheric folklore styling
+- A golden-headed wyrm with emerald scales — the sleeping sea-dragon
+- Celtic knotwork-inspired golden borders, lit like a Rhossili sunset
+- A coastal palette of sea blues and limestone greys
+- The sea visibly rising over the limestone causeway as the tide turns
 
 ## 🚀 Running the Game
 

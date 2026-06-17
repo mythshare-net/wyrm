@@ -16,7 +16,7 @@
 }
 
 body {
-    background: linear-gradient(135deg, var(--celtic-dark) 0%, var(--mystical-purple) 50%, var(--celtic-dark) 100%);
+    background: linear-gradient(135deg, #0b1d2a 0%, var(--mystical-purple) 55%, var(--celtic-dark) 100%);
     min-height: 100vh;
     display: flex;
     justify-content: center;
@@ -78,10 +78,53 @@ body {
     font-weight: bold;
 }
 
+/* Tide meter - the rising sea on the causeway */
+.tide-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 400px;
+    margin: 0 auto 15px;
+}
+
+.tide-label {
+    color: var(--celtic-light);
+    font-variant: small-caps;
+    letter-spacing: 2px;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.tide-bar {
+    flex: 1;
+    height: 14px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 2px solid var(--celtic-gold);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.tide-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #2a9bd4 0%, #1c6fa5 100%);
+    transition: width 0.15s linear, background 0.3s ease;
+}
+
+.tide-fill.tide-warning {
+    background: linear-gradient(90deg, #c75b3a 0%, #8b2500 100%);
+    animation: tide-pulse 0.8s ease-in-out infinite;
+}
+
+@keyframes tide-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+}
+
 #gameCanvas {
     border: 4px solid var(--celtic-gold);
     border-radius: 5px;
-    background: linear-gradient(180deg, #1a3a1a 0%, #0d1f0d 100%);
+    background: linear-gradient(180deg, #1e3540 0%, #122026 100%);
     display: block;
     margin: 0 auto;
     box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
